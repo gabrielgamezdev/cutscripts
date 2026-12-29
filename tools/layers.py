@@ -4,7 +4,7 @@
 # ///
 """Capas sobre un video ya montado: títulos animados, mapa de la ruta, efectos al ritmo y looks.
 
-Es una biblioteca: la usa un guion de cada proyecto (p. ej. `proyectos/<p>/experimentos.py`), que dice qué
+Es una biblioteca: la usa un guion de cada proyecto (p. ej. `projects/<p>/experimentos.py`), que dice qué
 tramo del video procesar y qué capas poner. Cada capa es una función `(cuadro, t) -> cuadro`, donde `cuadro`
 es una imagen BGR de OpenCV y `t` el segundo del video final (que coincide con el de la canción). FFmpeg
 lee y escribe el video y copia el audio del mismo tramo.
@@ -28,14 +28,14 @@ import numpy as np
 from PIL import Image, ImageDraw, ImageFilter, ImageFont
 
 ANCHO, ALTO, FPS = 1080, 1920, 30
-FUENTES_PROYECTO = Path(__file__).resolve().parent.parent / "recursos" / "fuentes"
+FUENTES_PROYECTO = Path(__file__).resolve().parent.parent / "assets" / "fonts"
 FUENTES = Path("C:/Windows/Fonts")
 
 
 # ---------- Texto ----------
 
 def fuente(nombre: str | Path, tamano: int, variante: str | None = None) -> ImageFont.FreeTypeFont:
-    """Fuente por ruta directa, nombre en `recursos/fuentes/` o en `C:/Windows/Fonts`; `variante` para
+    """Fuente por ruta directa, nombre en `assets/fonts/` o en `C:/Windows/Fonts`; `variante` para
     fuentes variables (p. ej. Bahnschrift: 'Bold Condensed', 'SemiLight')."""
     candidata = Path(nombre)
     if candidata.exists():
@@ -519,28 +519,28 @@ class AlRitmo:
 # ---------- Tiempos del montaje ----------
 
 def golpes(cancion: dict, hasta: int | None = None) -> list[float]:
-    """Instante de cada golpe; delega en montar.tiempo_del_golpe() para no duplicar la cuadrícula."""
+    """Instante de cada golpe; delega en assemble.tiempo_del_golpe() para no duplicar la cuadrícula."""
     herramientas = str(Path(__file__).parent)
     if herramientas not in sys.path:
         sys.path.insert(0, herramientas)
-    import montar
+    import assemble
 
     total = hasta or len(cancion["golpes"])
-    return [montar.tiempo_del_golpe(cancion, i) for i in range(total)]
+    return [assemble.tiempo_del_golpe(cancion, i) for i in range(total)]
 
 
 def tomas_del_montaje(proyecto: Path, montaje: Path | None = None) -> list[dict]:
-    """Inicio y fin (en s del video, redondeados al cuadro como en montar.py) de cada toma del montaje."""
+    """Inicio y fin (en s del video, redondeados al cuadro como en assemble.py) de cada toma del montaje."""
     herramientas = str(Path(__file__).parent)
     if herramientas not in sys.path:
         sys.path.insert(0, herramientas)
     import json
-    import montar
+    import assemble
 
-    tomas, ajustes = montar.leer_montaje(montaje or proyecto / "montaje.txt")
-    ruta_cancion = proyecto / ajustes["cancion"] if "cancion" in ajustes else proyecto / "trabajo" / "cancion.json"
+    tomas, ajustes = assemble.leer_montaje(montaje or proyecto / "cutlist.txt")
+    ruta_cancion = proyecto / ajustes["cancion"] if "cancion" in ajustes else proyecto / "work" / "song.json"
     cancion = json.loads(ruta_cancion.read_text(encoding="utf-8"))
-    plan = montar.planificar_cortes(tomas, ajustes, cancion)
+    plan = assemble.planificar_cortes(tomas, ajustes, cancion)
     return [
         {
             "archivo": tp.toma.archivo,
@@ -587,7 +587,7 @@ def procesar(video: Path, salida: Path, desde: float, hasta: float, pasos: list)
         herramientas = str(Path(__file__).parent)
         if herramientas not in sys.path:
             sys.path.insert(0, herramientas)
-        import montar
+        import assemble
 
-        montar.registrar_version(salida)
+        assemble.registrar_version(salida)
     print(f"\r  {salida.name}: listo ({n} cuadros)".ljust(60))

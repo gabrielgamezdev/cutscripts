@@ -22,6 +22,6 @@ jobs:
         with:
           python-version: "3.13"
       - name: Verificar sintaxis de herramientas
-        run: python -m compileall -q herramientas
+        run: python -m compileall -q tools
       - name: Barrido de privacidad (solo patrones)
-        run: python herramientas/barrido_privacidad.py --todo
+        run: python tools/privacy_scan.py --todo

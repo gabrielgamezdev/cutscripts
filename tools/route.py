@@ -1,14 +1,14 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Descarga y cachea la geometría por carretera de una ruta usando OSRM (`trabajo/ruta_osrm.json`).
+"""Descarga y cachea la geometría por carretera de una ruta usando OSRM (`work/route_osrm.json`).
 
 Uso:
-  uv run herramientas/ruta.py proyectos/<proyecto> LON,LAT LON,LAT [LON,LAT ...]
-                              [--latlon] [--perfil driving|bike|foot]
-                              [--salida trabajo/ruta_osrm.json] [--forzar]
+  uv run tools/route.py projects/<proyecto> LON,LAT LON,LAT [LON,LAT ...]
+                        [--latlon] [--perfil driving|bike|foot]
+                        [--salida work/route_osrm.json] [--forzar]
 
-Guarda el JSON estándar de OSRM (`routes[0].geometry.coordinates`) compatible con `capas.Mapa`
+Guarda el JSON estándar de OSRM (`routes[0].geometry.coordinates`) compatible con `layers.Mapa`
 y con los scripts del proyecto (p. ej. `experimentos.py`). Si el archivo ya existe para los
 mismos puntos y perfil, se reutiliza sin consultar red (salvo que se pase `--forzar`).
 """
@@ -100,7 +100,7 @@ def main() -> None:
     parser.add_argument("puntos", nargs="+", help="puntos de paso en formato LON,LAT (o LAT,LON con --latlon)")
     parser.add_argument("--latlon", action="store_true", help="interpretar puntos como LAT,LON (formato Google Maps)")
     parser.add_argument("--perfil", choices=("driving", "bike", "foot"), default="driving")
-    parser.add_argument("--salida", type=Path, help="ruta de caché (por defecto trabajo/ruta_osrm.json)")
+    parser.add_argument("--salida", type=Path, help="ruta de caché (por defecto work/route_osrm.json)")
     parser.add_argument("--forzar", action="store_true", help="ignorar caché y consultar OSRM de nuevo")
     args = parser.parse_args()
 
@@ -109,7 +109,7 @@ def main() -> None:
     except ValueError as e:
         sys.exit(str(e))
 
-    destino = args.salida or (args.proyecto / "trabajo" / "ruta_osrm.json")
+    destino = args.salida or (args.proyecto / "work" / "route_osrm.json")
     if not destino.is_absolute() and not str(destino).startswith(str(args.proyecto)):
         destino = args.proyecto / destino
 

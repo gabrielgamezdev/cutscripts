@@ -1,15 +1,15 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Propone un montaje a partir de un plan: qué secciones de orden.txt van en qué parte de la canción.
+"""Propone un montaje a partir de un plan: qué secciones de order.txt van en qué parte de la canción.
 
-Uso: uv run herramientas/proponer.py proyectos/<proyecto> PLAN.txt [--salida MONTAJE.txt]
+Uso: uv run tools/propose.py projects/<proyecto> PLAN.txt [--salida CUTLIST.txt]
 
-El plan empieza con `cancion: trabajo/cancion_x.json` y sigue, en orden, con una línea por tramo:
+El plan empieza con `cancion: work/song_x.json` y sigue, en orden, con una línea por tramo:
 
     secciones  frases  golpes  [fotos|videos]  [# nota]
 
-  - secciones: números de sección de orden.txt, separados por comas (`8,9`).
+  - secciones: números de sección de order.txt, separados por comas (`8,9`).
   - frases: cuántas frases de la canción ocupa el tramo (`0.5` = 8 golpes), o golpes sueltos con `g` (`7g`).
   - golpes: cuánto dura cada toma (16 = frase entera, 8, 4, 2, 1).
   - fotos / videos: usar solo fotos o solo videos. Por defecto, las tomas de 3 s o más llevan solo videos.
@@ -24,11 +24,11 @@ Además, en el plan:
 
 Las tomas de cada tramo se reparten a lo largo de sus secciones en orden cronológico. Si una sección
 aparece en varios tramos, sus archivos se dividen entre ellos en orden. Un clip largo puede aportar
-varias tomas (tramos distintos del clip). Las notas de orden.txt con `girar=±90` pasan como opción, y
+varias tomas (tramos distintos del clip). Las notas de order.txt con `girar=±90` pasan como opción, y
 lo marcado "no sirve" o "no usar" se descarta. Otras líneas `clave: valor` del plan (p. ej.
 `fundido_final: 3`) pasan tal cual al montaje.
 
-Resultado: `montaje.txt` (o --salida) listo para montar.py; conviene revisarlo y retocarlo a mano.
+Resultado: `cutlist.txt` (o --salida) listo para assemble.py; conviene revisarlo y retocarlo a mano.
 """
 
 import argparse
@@ -37,8 +37,8 @@ import re
 import sys
 from pathlib import Path
 
-from medios import CacheProbe
-from miniaturas import FOTOS, VIDEOS, leer_orden, probar
+from media import CacheProbe
+from thumbnails import FOTOS, VIDEOS, leer_orden, probar
 
 GOLPES_POR_FRASE = 16
 LINEA_TRAMO = re.compile(r"^(?P<secciones>\d+(?:,\d+)*)\s+(?P<frases>\d+g|[\d.]+)\s+(?P<golpes>\d+)"
@@ -75,7 +75,7 @@ def leer_plan(ruta: Path) -> tuple[Path, int | None, list[str], list[dict]]:
         else:
             sys.exit(f"{ruta.name}, línea {numero}: no entiendo '{linea}'")
     if cancion is None:
-        sys.exit(f"{ruta.name}: falta la línea 'cancion: trabajo/cancion_x.json'")
+        sys.exit(f"{ruta.name}: falta la línea 'cancion: work/song_x.json'")
     return cancion, contar_desde, directivas, tramos
 
 
@@ -141,15 +141,15 @@ def main() -> None:
     cancion = json.loads((proyecto / ruta_cancion).read_text(encoding="utf-8"))
     golpes = cancion["golpes"]
 
-    originales = proyecto / "originales"
+    originales = proyecto / "originals"
     archivos = {a.relative_to(originales).as_posix(): a for a in sorted(originales.rglob("*"))
                 if a.suffix.lower() in VIDEOS | FOTOS}
     fijos = {t["archivo"] for t in tramos if "fija" in t}
     for archivo in fijos - archivos.keys():
-        sys.exit(f"{args.plan.name}: no existe originales/{archivo}")
+        sys.exit(f"{args.plan.name}: no existe originals/{archivo}")
     elementos_por_seccion = {}
     with CacheProbe(proyecto) as cache:
-        for numero, (titulo, lista) in enumerate(leer_orden(proyecto / "orden.txt", archivos), 1):
+        for numero, (titulo, lista) in enumerate(leer_orden(proyecto / "order.txt", archivos), 1):
             elementos_por_seccion[numero] = [
                 {"nombre": n, "nota": nota, "foto": archivos[n].suffix.lower() in FOTOS,
                  "info": probar(archivos[n], cache=cache), "titulo": titulo}
@@ -194,7 +194,7 @@ def main() -> None:
     for t in automaticos:
         t["elementos"].sort(key=lambda e: orden_global[e["nombre"]])
 
-    lineas = [f"# Propuesto por proponer.py desde {args.plan.name} ({Path(cancion['cancion']).name})",
+    lineas = [f"# Propuesto por propose.py desde {args.plan.name} ({Path(cancion['cancion']).name})",
               f"cancion: {ruta_cancion.as_posix()}", *directivas]
     if contar_desde is not None:
         lineas.append(f"contar_desde_golpe: {contar_desde}")
@@ -233,7 +233,7 @@ def main() -> None:
             nota = f"  # {e['nota']}" if e["nota"] else ""
             lineas.append(f"{e['nombre']}  {t['golpes']}  {' '.join(opciones)}".rstrip() + nota)
 
-    salida = args.salida or proyecto / "montaje.txt"
+    salida = args.salida or proyecto / "cutlist.txt"
     salida.write_text("\n".join(lineas) + "\n", encoding="utf-8")
     fin_frases = cancion["fase"] + len(cancion["frases"]) * GOLPES_POR_FRASE
     print(f"Listo: {salida} ({sum(t['tomas'] for t in tramos)} tomas)")

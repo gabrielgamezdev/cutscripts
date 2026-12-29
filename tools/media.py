@@ -1,7 +1,7 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Metadatos de medios vía ffprobe con caché persistente en `trabajo/probe_cache.json`.
+"""Metadatos de medios vía ffprobe con caché persistente en `work/probe_cache.json`.
 
 Una sola llamada a ffprobe por archivo obtiene dimensiones (con rotación aplicada), duración,
 fps reales (`avg_frame_rate` con fallback a `r_frame_rate`) y si tiene pista de audio.
@@ -30,20 +30,20 @@ def ruta_relativa_proyecto(ruta: Path, proyecto: Path) -> str:
 
 
 def resolver_audio_cancion(proyecto: Path, valor: str) -> Path:
-    """Resuelve el campo `cancion` de `cancion*.json`, soportando rutas relativas y rutas absolutas movidas."""
+    """Resuelve el campo `cancion` de `song*.json`, soportando rutas relativas y rutas absolutas movidas."""
     ruta = Path(valor)
     if not ruta.is_absolute():
         return (proyecto / ruta).resolve()
     if ruta.exists():
         return ruta
     partes = ruta.parts
-    for carpeta in ("musica", "trabajo", "originales"):
+    for carpeta in ("music", "work", "originals"):
         if carpeta in partes:
             idx = len(partes) - 1 - partes[::-1].index(carpeta)
             candidata = proyecto.joinpath(*partes[idx:])
             if candidata.exists():
                 return candidata.resolve()
-    for carpeta in ("musica", "trabajo"):
+    for carpeta in ("music", "work"):
         candidata = proyecto / carpeta / ruta.name
         if candidata.exists():
             return candidata.resolve()
@@ -98,11 +98,11 @@ def consultar_ffprobe(archivo: Path) -> dict:
 
 
 class CacheProbe:
-    """Caché thread-safe de metadatos ffprobe persistido en `<proyecto>/trabajo/probe_cache.json`."""
+    """Caché thread-safe de metadatos ffprobe persistido en `<proyecto>/work/probe_cache.json`."""
 
     def __init__(self, proyecto: Path, archivo: Path | None = None):
         self.proyecto = proyecto.resolve()
-        self.archivo = archivo or (self.proyecto / "trabajo" / "probe_cache.json")
+        self.archivo = archivo or (self.proyecto / "work" / "probe_cache.json")
         self._lock = threading.Lock()
         self._modificado = False
         self._entradas: dict[str, dict] = {}

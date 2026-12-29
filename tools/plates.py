@@ -1,13 +1,13 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Almacén centralizado de tapado de placas/caras por proyecto (`trabajo/placas.json`).
+"""Almacén centralizado de tapado de placas/caras por proyecto (`work/plates.json`).
 
 Uso CLI:
-  uv run herramientas/placas.py proyectos/<proyecto> listar
-  uv run herramientas/placas.py proyectos/<proyecto> importar [montaje.txt] [--reemplazar]
+  uv run tools/plates.py projects/<proyecto> listar
+  uv run tools/plates.py projects/<proyecto> importar [cutlist.txt] [--reemplazar]
 
-Formato de `trabajo/placas.json`:
+Formato de `work/plates.json`:
 {
   "version": 1,
   "clips": {
@@ -40,7 +40,7 @@ PLACAS_VERSION = 1
 
 def ruta_placas(proyecto: Path, personalizada: Path | None = None) -> Path:
     if personalizada is None:
-        return proyecto / "trabajo" / "placas.json"
+        return proyecto / "work" / "plates.json"
     return personalizada if personalizada.is_absolute() else proyecto / personalizada
 
 
@@ -49,7 +49,7 @@ def normalizar_clip(clip: str) -> str:
 
 
 def parsear_opcion_tapar(opcion: str) -> dict:
-    """Convierte `tapar=W,H/X,Y` o `tapar=W,H/SEG,X,Y/...` en un dict compatible con placas.json."""
+    """Convierte `tapar=W,H/X,Y` o `tapar=W,H/SEG,X,Y/...` en un dict compatible con plates.json."""
     cuerpo = opcion[6:] if opcion.startswith("tapar=") else opcion
     tamano, *partes_puntos = cuerpo.split("/")
     ancho, alto = (int(n) for n in tamano.split(","))
@@ -118,10 +118,10 @@ def actualizar_clip(
     reemplazar: bool = False,
     archivo: Path | None = None,
 ) -> Path:
-    """Guarda o actualiza reglas de tapado para `clip` en `trabajo/placas.json`.
+    """Guarda o actualiza reglas de tapado para `clip` en `work/plates.json`.
 
     Si `reemplazar=False` y se pasa una ventana `(desde, hasta)`, reemplaza las reglas anteriores
-    guardadas para esa misma ventana (evitando duplicados al re-correr seguir.py) y conserva las demás.
+    guardadas para esa misma ventana (evitando duplicados al re-correr track.py) y conserva las demás.
     """
     clips = cargar_placas(proyecto, archivo)
     clave = normalizar_clip(clip)
@@ -192,9 +192,9 @@ def _cmd_listar(proyecto: Path, archivo: Path | None) -> None:
 
 
 def _cmd_importar(proyecto: Path, montaje: Path, reemplazar: bool, archivo: Path | None) -> None:
-    import montar
+    import assemble
 
-    tomas, _ = montar.leer_montaje(montaje)
+    tomas, _ = assemble.leer_montaje(montaje)
     clips = {} if reemplazar else cargar_placas(proyecto, archivo)
     agregadas = 0
     for toma in tomas:
@@ -217,23 +217,23 @@ def _cmd_importar(proyecto: Path, montaje: Path, reemplazar: bool, archivo: Path
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Gestiona trabajo/placas.json de un proyecto.")
+    parser = argparse.ArgumentParser(description="Gestiona work/plates.json de un proyecto.")
     parser.add_argument("proyecto", type=Path)
     sub = parser.add_subparsers(dest="accion", required=True)
 
     p_listar = sub.add_parser("listar", help="mostrar las reglas guardadas")
-    p_listar.add_argument("--archivo", type=Path, help="ruta alternativa a trabajo/placas.json")
+    p_listar.add_argument("--archivo", type=Path, help="ruta alternativa a work/plates.json")
 
-    p_imp = sub.add_parser("importar", help="importar tapar=... desde un montaje*.txt hacia trabajo/placas.json")
-    p_imp.add_argument("montaje", type=Path, nargs="?", help="archivo de montaje (por defecto montaje.txt)")
-    p_imp.add_argument("--reemplazar", action="store_true", help="sobrescribir placas.json en vez de mezclar")
-    p_imp.add_argument("--archivo", type=Path, help="ruta alternativa a trabajo/placas.json")
+    p_imp = sub.add_parser("importar", help="importar tapar=... desde un cutlist*.txt hacia work/plates.json")
+    p_imp.add_argument("montaje", type=Path, nargs="?", help="archivo de montaje (por defecto cutlist.txt)")
+    p_imp.add_argument("--reemplazar", action="store_true", help="sobrescribir plates.json en vez de mezclar")
+    p_imp.add_argument("--archivo", type=Path, help="ruta alternativa a work/plates.json")
 
     args = parser.parse_args()
     if args.accion == "listar":
         _cmd_listar(args.proyecto, args.archivo)
     else:
-        montaje = args.montaje or (args.proyecto / "montaje.txt")
+        montaje = args.montaje or (args.proyecto / "cutlist.txt")
         if not montaje.is_absolute() and not montaje.exists():
             montaje = args.proyecto / montaje
         _cmd_importar(args.proyecto, montaje, args.reemplazar, args.archivo)

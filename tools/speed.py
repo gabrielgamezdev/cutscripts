@@ -1,19 +1,19 @@
 # /// script
 # requires-python = ">=3.12"
 # ///
-"""Acelera (o ralentiza) el audio de una canción y reescala su `cancion.json` de forma reproducible.
+"""Acelera (o ralentiza) el audio de una canción y reescala su `song.json` de forma reproducible.
 
 Uso:
-  uv run herramientas/acelerar.py proyectos/<proyecto> FACTOR
-                                  [--cancion trabajo/cancion.json]
-                                  [--audio RUTA_AUDIO]
-                                  [--salida trabajo/cancion_rapida.json]
-                                  [--audio-salida trabajo/cancion_rapida.wav]
-                                  [--tono]
+  uv run tools/speed.py projects/<proyecto> FACTOR
+                        [--cancion work/song.json]
+                        [--audio RUTA_AUDIO]
+                        [--salida work/song_fast.json]
+                        [--audio-salida work/song_fast.wav]
+                        [--tono]
 
 Por defecto conserva el tono usando filtros `atempo` de FFmpeg encadenados (válido para cualquier
 factor > 0). Con `--tono`, cambia velocidad y tono a la vez (estilo "sped up" / vinilo).
-Reescala `duracion`, `bpm`, `golpes`, `frases` y `secciones` con exactitud para que `montar.py`
+Reescala `duracion`, `bpm`, `golpes`, `frases` y `secciones` con exactitud para que `assemble.py`
 corte sobre la cuadrícula acelerada sin volver a correr `librosa`.
 """
 
@@ -27,7 +27,7 @@ import sys
 import threading
 from pathlib import Path
 
-from medios import resolver_audio_cancion, ruta_relativa_proyecto
+from media import resolver_audio_cancion, ruta_relativa_proyecto
 
 
 def filtro_atempo(factor: float) -> str:
@@ -94,7 +94,7 @@ def reescalar_analisis(
     cambiar_tono: bool = False,
     proyecto: Path | None = None,
 ) -> dict:
-    """Devuelve una copia del JSON de `cancion.py` reescalada por `factor`."""
+    """Devuelve una copia del JSON de `beats.py` reescalada por `factor`."""
     if factor <= 0:
         raise ValueError("El factor de velocidad debe ser mayor que 0")
 
@@ -124,13 +124,13 @@ def resolver_ruta(proyecto: Path, ruta: Path) -> Path:
 
 def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="Acelera audio y reescala cancion.json.")
+    parser = argparse.ArgumentParser(description="Acelera audio y reescala song.json.")
     parser.add_argument("proyecto", type=Path)
     parser.add_argument("factor", type=float, help="factor de velocidad (p. ej. 1.25 = 125 %%)")
-    parser.add_argument("--cancion", type=Path, default=Path("trabajo/cancion.json"),
-                        help="análisis original (por defecto trabajo/cancion.json)")
+    parser.add_argument("--cancion", type=Path, default=Path("work/song.json"),
+                        help="análisis original (por defecto work/song.json)")
     parser.add_argument("--audio", type=Path, help="audio original (por defecto el campo 'cancion' del JSON)")
-    parser.add_argument("--salida", type=Path, help="JSON resultante (por defecto trabajo/cancion_rapida.json)")
+    parser.add_argument("--salida", type=Path, help="JSON resultante (por defecto work/song_fast.json)")
     parser.add_argument("--audio-salida", type=Path, help="WAV resultante (por defecto mismo nombre que --salida con .wav)")
     parser.add_argument("--tono", action="store_true", help="subir/bajar el tono junto con la velocidad")
     args = parser.parse_args()
@@ -148,7 +148,7 @@ def main() -> None:
     if not audio_orig.exists():
         sys.exit(f"No existe el audio original: {audio_orig}")
 
-    salida_json = resolver_ruta(proyecto, args.salida) if args.salida else (proyecto / "trabajo" / "cancion_rapida.json")
+    salida_json = resolver_ruta(proyecto, args.salida) if args.salida else (proyecto / "work" / "song_fast.json")
     salida_audio = (
         resolver_ruta(proyecto, args.audio_salida)
         if args.audio_salida

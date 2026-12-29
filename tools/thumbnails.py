@@ -3,17 +3,17 @@
 # ///
 """Genera una página con miniaturas de todos los clips y fotos de un proyecto.
 
-Uso: uv run herramientas/miniaturas.py proyectos/<proyecto> [--workers N]
+Uso: uv run tools/thumbnails.py projects/<proyecto> [--workers N]
 
-Si el proyecto tiene `orden.txt`, la página sigue ese orden:
-  - una línea por archivo (ruta relativa a `originales/`), con una nota opcional: `clip.mp4  # llegada a la playa`
+Si el proyecto tiene `order.txt`, la página sigue ese orden:
+  - una línea por archivo (ruta relativa a `originals/`), con una nota opcional: `clip.mp4  # llegada a la playa`
   - `# Título` empieza una sección
 Lo que no esté en la lista va al final, en "Sin ubicar".
 Cada tarjeta lleva un número correlativo, salvo los archivos que ya traen un nombre corto propio (una
 letra y un número, como B1 o B11): esos muestran su nombre y no consumen número, así que agregar material
 nuevo no cambia los números que el usuario ya conoce.
 
-Resultado: `trabajo/miniaturas.html` (las imágenes quedan en `trabajo/miniaturas/`).
+Resultado: `work/thumbnails.html` (las imágenes quedan en `work/thumbnails/`).
 """
 
 import argparse
@@ -27,7 +27,7 @@ import threading
 from pathlib import Path
 from urllib.parse import quote
 
-from medios import CacheProbe, consultar_ffprobe
+from media import CacheProbe, consultar_ffprobe
 
 VIDEOS = {".mp4", ".mov", ".m4v", ".mkv", ".avi", ".mts"}
 FOTOS = {".jpg", ".jpeg", ".png", ".webp"}
@@ -58,7 +58,7 @@ def fotograma(origen: Path, destino: Path, segundo: float | None = None) -> None
 
 
 def leer_orden(orden: Path, archivos: dict[str, Path]) -> list[tuple[str, list[tuple[str, str]]]]:
-    """Agrupa los archivos en secciones según orden.txt: [(título, [(nombre, nota)])]."""
+    """Agrupa los archivos en secciones según order.txt: [(título, [(nombre, nota)])]."""
     pendientes = dict(archivos)
     secciones: list[tuple[str, list[tuple[str, str]]]] = []
     if orden.exists():
@@ -71,7 +71,7 @@ def leer_orden(orden: Path, archivos: dict[str, Path]) -> list[tuple[str, list[t
                 continue
             nombre, _, nota = (parte.strip() for parte in linea.partition("#"))
             if nombre not in pendientes:
-                print(f"Aviso: '{nombre}' de orden.txt no está en originales/ (o está repetido)")
+                print(f"Aviso: '{nombre}' de {orden.name} no está en originals/ (o está repetido)")
                 continue
             if not secciones:
                 secciones.append(("", []))
@@ -111,11 +111,11 @@ def tarjeta(
     if not info["vertical"]:
         etiquetas.append("horizontal")
 
-    imgs = "".join(f'<img loading="lazy" src="miniaturas/{quote(i)}">' for i in imagenes)
+    imgs = "".join(f'<img loading="lazy" src="thumbnails/{quote(i)}">' for i in imagenes)
     spans = "".join(f"<span>{html.escape(e)}</span>" for e in etiquetas)
     nota_html = f"<i>{html.escape(nota)}</i>" if nota else ""
     return (
-        f'<figure class="tarjeta" data-tipo="{tipo}" data-src="../originales/{quote(nombre)}">'
+        f'<figure class="tarjeta" data-tipo="{tipo}" data-src="../originals/{quote(nombre)}">'
         f'<div class="imgs">{imgs}</div>'
         f'<figcaption><b>{numero}</b>{spans}<small>{html.escape(nombre)}</small>{nota_html}</figcaption>'
         f"</figure>"
@@ -181,8 +181,8 @@ def main() -> None:
     args = parser.parse_args()
     proyecto = args.proyecto
     workers = max(1, min(args.workers, 8))
-    originales = proyecto / "originales"
-    carpeta = proyecto / "trabajo" / "miniaturas"
+    originales = proyecto / "originals"
+    carpeta = proyecto / "work" / "thumbnails"
     carpeta.mkdir(parents=True, exist_ok=True)
 
     archivos = {
@@ -190,7 +190,7 @@ def main() -> None:
         for a in sorted(originales.rglob("*"))
         if a.suffix.lower() in VIDEOS | FOTOS
     }
-    secciones = leer_orden(proyecto / "orden.txt", archivos)
+    secciones = leer_orden(proyecto / "order.txt", archivos)
 
     tareas = []
     numero = 0
@@ -234,7 +234,7 @@ def main() -> None:
 
     videos = sum(1 for a in archivos.values() if a.suffix.lower() in VIDEOS)
     resumen = f"{videos} videos · {len(archivos) - videos} fotos"
-    salida = proyecto / "trabajo" / "miniaturas.html"
+    salida = proyecto / "work" / "thumbnails.html"
     salida.write_text(
         PAGINA.format(titulo=html.escape(proyecto.name), resumen=resumen, bloques="\n".join(bloques)),
         encoding="utf-8",

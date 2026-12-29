@@ -5,12 +5,12 @@
 """Transcribe la letra o voz de una canción/clip con timestamps por palabra (faster-whisper).
 
 Uso:
-  uv run herramientas/transcribir.py proyectos/<proyecto> [audio]
-                                     [--modelo base] [--idioma es|en]
-                                     [--salida trabajo/letra.txt] [--json trabajo/letra.json]
-                                     [--dispositivo auto|cpu|cuda]
+  uv run tools/transcribe.py projects/<proyecto> [audio]
+                             [--modelo base] [--idioma es|en]
+                             [--salida work/lyrics.txt] [--json work/lyrics.json]
+                             [--dispositivo auto|cpu|cuda]
 
-Sin ruta de audio, usa el único archivo de audio en `musica/`.
+Sin ruta de audio, usa el único archivo de audio en `music/`.
 El texto de salida sigue el formato usado en los proyectos:
     0.76    2.86  Debería ser feriado
           Debería@0.76 ser@1.44 feriado@1.78
@@ -31,7 +31,7 @@ AUDIO = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".mp4", ".web
 
 
 def buscar_audio(proyecto: Path) -> Path:
-    carpeta = proyecto / "musica"
+    carpeta = proyecto / "music"
     candidatas = [a for a in carpeta.iterdir() if a.is_file() and a.suffix.lower() in AUDIO]
     if len(candidatas) != 1:
         sys.exit(f"Esperaba un solo archivo de audio en {carpeta} y hay {len(candidatas)}: indica la ruta.")
@@ -72,10 +72,10 @@ def main() -> None:
     sys.stdout.reconfigure(encoding="utf-8")
     parser = argparse.ArgumentParser(description="Transcribe audio con timestamps por palabra (faster-whisper).")
     parser.add_argument("proyecto", type=Path)
-    parser.add_argument("audio", type=Path, nargs="?", help="archivo de audio/video (por defecto el único de musica/)")
+    parser.add_argument("audio", type=Path, nargs="?", help="archivo de audio/video (por defecto el único de music/)")
     parser.add_argument("--modelo", default="base", help="tamaño de modelo Whisper (por defecto: base)")
     parser.add_argument("--idioma", help="código de idioma ISO (p. ej. es, en); si se omite, autodetecta")
-    parser.add_argument("--salida", type=Path, help="archivo .txt de salida (por defecto trabajo/letra.txt)")
+    parser.add_argument("--salida", type=Path, help="archivo .txt de salida (por defecto work/lyrics.txt)")
     parser.add_argument("--json", dest="salida_json", type=Path, help="guardar también JSON estructurado")
     parser.add_argument("--dispositivo", choices=("auto", "cpu", "cuda"), default="auto")
     parser.add_argument("--compute-type", help="precisión CTranslate2 (por defecto float16 en cuda, int8 en cpu)")
@@ -88,7 +88,7 @@ def main() -> None:
     if not audio.exists():
         sys.exit(f"No existe el archivo de audio: {audio}")
 
-    salida = args.salida or (proyecto / "trabajo" / "letra.txt")
+    salida = args.salida or (proyecto / "work" / "lyrics.txt")
     if not salida.is_absolute() and not str(salida).startswith(str(proyecto)):
         salida = proyecto / salida
 

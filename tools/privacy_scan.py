@@ -7,12 +7,12 @@ El repositorio es público y cualquier dato en un commit sobrevive al borrado de
 Corre automáticamente en:
   - hook `.githooks/pre-commit` (archivos en staging)
   - hook `.githooks/commit-msg` (mensaje del commit)
-  - CI en cada push (`--todo`, solo patrones; la lista de nombres nunca sale de `privado/`)
+  - CI en cada push (`--todo`, solo patrones; la lista de nombres nunca sale de `private/`)
 
 Uso:
-  uv run herramientas/barrido_privacidad.py                     # revisa el índice (staging)
-  uv run herramientas/barrido_privacidad.py --mensaje ARCHIVO   # revisa el mensaje del commit
-  uv run herramientas/barrido_privacidad.py --todo              # revisa todos los archivos versionados
+  uv run tools/privacy_scan.py                     # revisa el índice (staging)
+  uv run tools/privacy_scan.py --mensaje ARCHIVO   # revisa el mensaje del commit
+  uv run tools/privacy_scan.py --todo              # revisa todos los archivos versionados
 """
 
 from __future__ import annotations
@@ -23,8 +23,8 @@ import subprocess
 import sys
 from pathlib import Path
 
-LISTA_NOMBRES = Path("privado/barrido-nombres.txt")
-OMITIR = {"herramientas/barrido_privacidad.py"}
+LISTA_NOMBRES = Path("private/privacy-names.txt")
+OMITIR = {"tools/privacy_scan.py"}
 
 
 def git_bytes(*args: str) -> bytes:
@@ -106,7 +106,7 @@ def main() -> None:
     elif len(args) == 2 and args[0] == "--mensaje":
         modo, archivo_msg = "--mensaje", Path(args[1])
     else:
-        sys.exit("Uso: uv run herramientas/barrido_privacidad.py [--mensaje ARCHIVO | --todo]")
+        sys.exit("Uso: uv run tools/privacy_scan.py [--mensaje ARCHIVO | --todo]")
 
     raiz = Path(git_text("rev-parse", "--show-toplevel").strip())
     os.chdir(raiz)

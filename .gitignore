@@ -5,10 +5,10 @@
 # vive solo en disco local; un dato en un commit sobrevive al borrado.
 
 # --- DATOS PERSONALES Y PROYECTOS REALES ----------------------------------
-privado/
-proyectos/*
-!proyectos/_plantilla/
-!proyectos/_plantilla/**
+private/
+projects/*
+!projects/_template/
+!projects/_template/**
 grabar-juegos.md
 
 # --- SECRETOS -------------------------------------------------------------
@@ -17,10 +17,10 @@ grabar-juegos.md
 !.env.example
 
 # --- MEDIOS PESADOS Y RECURSOS LOCALES ------------------------------------
-recursos/musica/*
-recursos/referencias/*
-recursos/fuentes/*
-recursos/logos/*
+assets/music/*
+assets/references/*
+assets/fonts/*
+assets/logos/*
 !**/.gitkeep
 
 *.mp4

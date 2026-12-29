@@ -4,15 +4,15 @@
 # ///
 """Analiza la canción de un proyecto: golpes, frases y partes con más o menos energía.
 
-Uso: uv run herramientas/cancion.py proyectos/<proyecto> [ruta_cancion] [--fase N] [--salida ARCHIVO.json]
+Uso: uv run tools/beats.py projects/<proyecto> [ruta_cancion] [--fase N] [--salida ARCHIVO.json]
 
-Sin ruta, usa el único archivo de audio de `musica/`. Con varias canciones en prueba, usar
-`--salida` para guardar cada análisis por separado (p. ej. `trabajo/cancion_home.json`).
+Sin ruta, usa el único archivo de audio de `music/`. Con varias canciones en prueba, usar
+`--salida` para guardar cada análisis por separado (p. ej. `work/song_home.json`).
 Las frases son bloques de 16 golpes. El análisis elige solo dónde empieza la primera
 (la "fase", entre los golpes 0 y 15), buscando los golpes donde la música cambia o
 acentúa. Con `--fase N` se fuerza a mano si el oído dice otra cosa.
 
-Resultado: `trabajo/cancion.json` (lo usa montar.py) y un resumen en pantalla.
+Resultado: `work/song.json` (lo usa assemble.py) y un resumen en pantalla.
 """
 
 import argparse
@@ -25,7 +25,7 @@ import librosa
 import numpy as np
 from scipy.ndimage import median_filter
 
-from medios import ruta_relativa_proyecto
+from media import ruta_relativa_proyecto
 
 AUDIO = {".mp3", ".m4a", ".wav", ".flac", ".aac", ".ogg", ".opus", ".mp4", ".webm"}
 GOLPES_POR_FRASE = 16
@@ -38,9 +38,9 @@ def m_ss(segundos: float) -> str:
 
 
 def buscar_cancion(proyecto: Path) -> Path:
-    candidatas = [a for a in (proyecto / "musica").iterdir() if a.suffix.lower() in AUDIO]
+    candidatas = [a for a in (proyecto / "music").iterdir() if a.suffix.lower() in AUDIO]
     if len(candidatas) != 1:
-        sys.exit(f"Esperaba un solo archivo de audio en {proyecto / 'musica'} y hay {len(candidatas)}: indica la ruta.")
+        sys.exit(f"Esperaba un solo archivo de audio en {proyecto / 'music'} y hay {len(candidatas)}: indica la ruta.")
     return candidatas[0]
 
 
@@ -97,9 +97,9 @@ def main() -> None:
     proyecto = args.proyecto
     fase_forzada = args.fase
     cancion = args.cancion or buscar_cancion(proyecto)
-    trabajo = proyecto / "trabajo"
+    trabajo = proyecto / "work"
     trabajo.mkdir(parents=True, exist_ok=True)
-    salida = args.salida or trabajo / "cancion.json"
+    salida = args.salida or trabajo / "song.json"
     wav = salida.with_suffix(".wav")
     a_wav(cancion, wav)
 

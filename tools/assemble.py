@@ -3,18 +3,18 @@
 # ///
 """Arma el reel: corta clips y fotos al ritmo de la canción y los une con la música.
 
-Uso: uv run herramientas/montar.py proyectos/<proyecto> [--prueba] [--hasta SEG]
-                                    [--cancion ANALISIS.json] [--montaje LISTA.txt] [--salida VIDEO.mp4]
-                                    [--workers N] [--nvenc]
-     uv run herramientas/montar.py proyectos/<proyecto> --podar [--aplicar]
+Uso: uv run tools/assemble.py projects/<proyecto> [--prueba] [--hasta SEG]
+                              [--cancion ANALISIS.json] [--montaje LISTA.txt] [--salida VIDEO.mp4]
+                              [--workers N] [--nvenc]
+     uv run tools/assemble.py projects/<proyecto> --podar [--aplicar]
 
-Necesita `trabajo/cancion.json` (de cancion.py) y `montaje.txt` en el proyecto (o los indicados con
+Necesita `work/song.json` (de beats.py) y `cutlist.txt` en el proyecto (o los indicados con
 --cancion y --montaje, útil para probar varias canciones), con una toma por línea:
 
     archivo  golpes  [desde=SEG] [lento] [girar=90|-90] [llenar|fondo] [sonido[=N]] [ambiente=VOL]
              [tapar=...]  [# nota]
 
-  - archivo: ruta relativa a `originales/` (puede tener espacios).
+  - archivo: ruta relativa a `originals/` (puede tener espacios).
   - golpes: cuánto dura la toma, en golpes de la canción (16 = una frase); `fin` = hasta que acabe la canción.
     Se cuentan desde el inicio de la primera frase; la primera toma además cubre la entrada de la canción.
   - desde=SEG: segundo del clip donde empieza la toma (por defecto 0).
@@ -31,25 +31,25 @@ Necesita `trabajo/cancion.json` (de cancion.py) y `montaje.txt` en el proyecto (
     con el centro en varios segundos del clip; entre uno y otro se mueve en línea recta, y fuera de ese
     intervalo no se tapa nada. Se puede repetir para tapar varias cosas.
 Las líneas que empiezan con `#` son comentarios o títulos de sección. Ajustes opcionales, uno por línea:
-  - `cancion: trabajo/cancion_x.json`: qué análisis de canción usar (relativo al proyecto).
+  - `cancion: work/song_x.json`: qué análisis de canción usar (relativo al proyecto).
   - `contar_desde_golpe: 0`: contar los golpes desde el primero de la canción y no desde la primera
     frase (para cortar también durante la entrada).
   - `fundido_final: SEG`: la última toma se funde a negro en sus últimos SEG segundos, y la música se desvanece.
   - `fin: SEG`: el video termina en ese segundo de la canción (para no dejar el silencio del final).
   - `desde_golpe: N`: el video empieza en el golpe N de la canción (versiones cortas con solo una parte);
     las tomas se cuentan desde ahí.
-  - `placas: trabajo/placas.json`: ruta alternativa del archivo centralizado de tapado de placas.
+  - `placas: work/plates.json`: ruta alternativa del archivo centralizado de tapado de placas.
 
 Cada corte cae en el golpe exacto, redondeado al fotograma (30 fps) de forma acumulada, así que no se
-acumula desfase. Las tomas se renderizan una a una en `trabajo/tomas/` (si no cambian, se reutilizan).
-Las zonas guardadas en `trabajo/placas.json` se aplican automáticamente a las tomas que coincidan en
+acumula desfase. Las tomas se renderizan una a una en `work/clips/` (si no cambian, se reutilizan).
+Las zonas guardadas en `work/plates.json` se aplican automáticamente a las tomas que coincidan en
 archivo y ventana de tiempo, manteniendo compatibilidad con `tapar=` escrito inline.
 
-Resultado: `exportados/<proyecto>_vNN.mp4` con el siguiente número tras el máximo existente (y registrado
-en `trabajo/versiones.json`), o `trabajo/prueba.mp4` con --prueba. --hasta SEG corta el video (y la canción,
+Resultado: `exports/<proyecto>_vNN.mp4` con el siguiente número tras el máximo existente (y registrado
+en `work/versions.json`), o `work/preview.mp4` con --prueba. --hasta SEG corta el video (y la canción,
 con un desvanecido) en ese segundo, para pruebas rápidas. --nvenc acelera borradores con GPU (ignorado en
 exportados finales, que siempre usan libx264 -crf 18; cae a CPU si NVENC no está disponible).
---podar lista (dry-run por defecto; con --aplicar borra) tomas huérfanas y `toma_nvenc_*` en `trabajo/tomas/`.
+--podar lista (dry-run por defecto; con --aplicar borra) tomas huérfanas y `clip_nvenc_*` en `work/clips/`.
 """
 
 import argparse
@@ -64,8 +64,8 @@ import threading
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from medios import CacheProbe, consultar_ffprobe, resolver_audio_cancion
-from placas import cargar_placas, firma_regla, reglas_para_toma
+from media import CacheProbe, consultar_ffprobe, resolver_audio_cancion
+from plates import cargar_placas, firma_regla, reglas_para_toma
 
 ANCHO, ALTO, FPS = 1080, 1920, 30
 MAX_WORKERS_CPU = min(4, max(1, (os.cpu_count() or 2) // 2))
@@ -160,12 +160,12 @@ def leer_montaje(ruta: Path) -> tuple[list[Toma], dict]:
             convertir = {"contar_desde_golpe": int, "desde_golpe": int, "fundido_final": float, "fin": float,
                          "cancion": Path, "placas": Path}.get(clave)
             if not convertir:
-                sys.exit(f"montaje.txt, línea {numero}: no conozco el ajuste '{clave}'")
+                sys.exit(f"{ruta.name}, línea {numero}: no conozco el ajuste '{clave}'")
             ajustes[clave] = convertir(valor)
             continue
         partes = LINEA.match(linea)
         if not partes:
-            sys.exit(f"montaje.txt, línea {numero}: no entiendo '{linea}'")
+            sys.exit(f"{ruta.name}, línea {numero}: no entiendo '{linea}'")
         toma = Toma(partes["archivo"], None if partes["golpes"] == "fin" else int(partes["golpes"]), linea=numero)
         for opcion in partes["opciones"].split():
             if opcion.startswith("desde="):
@@ -186,7 +186,7 @@ def leer_montaje(ruta: Path) -> tuple[list[Toma], dict]:
                 elif all(len(n) == 3 for n in numeros):
                     puntos = sorted((t, x, y) for t, x, y in numeros)
                 else:
-                    sys.exit(f"montaje.txt, línea {numero}: '{opcion}' necesita un centro X,Y o varios SEG,X,Y")
+                    sys.exit(f"{ruta.name}, línea {numero}: '{opcion}' necesita un centro X,Y o varios SEG,X,Y")
                 toma.tapar.append(Tapa(*(int(n) for n in tamano.split(",")), puntos))
             else:
                 toma.encuadre = opcion
@@ -226,7 +226,7 @@ def planificar_cortes(
     hasta: float | None = None,
 ) -> PlanMontaje:
     """Calcula el inicio, fin y cantidad exacta de cuadros (a FPS) de cada toma sobre la canción.
-    Usada tanto por montar.py como por capas.py para garantizar que los cortes coincidan al fotograma."""
+    Usada tanto por assemble.py como por layers.py para garantizar que los cortes coincidan al fotograma."""
     desde_golpe = ajustes.get("desde_golpe")
     inicio_cancion = tiempo_del_golpe(cancion, desde_golpe) if desde_golpe is not None else 0.0
     fin_video = min(x for x in (cancion["duracion"], ajustes.get("fin"), hasta and inicio_cancion + hasta) if x)
@@ -236,7 +236,7 @@ def planificar_cortes(
     if len(cortes) < len(tomas):
         avisos.append(
             f"Aviso: la canción se acaba antes: sobran {len(tomas) - len(cortes)} tomas (desde la línea "
-            f"{tomas[len(cortes)].linea} de montaje.txt), no entran."
+            f"{tomas[len(cortes)].linea} de cutlist.txt), no entran."
         )
         tomas_activas = tomas[:len(cortes)]
     else:
@@ -389,7 +389,7 @@ def _tapas_de_toma(
     factor_lento: float,
     placas_proyecto: dict[str, list[dict]] | None = None,
 ) -> list[Tapa]:
-    """Combina los `tapar=` inline de la toma con las reglas centralizadas de `trabajo/placas.json`
+    """Combina los `tapar=` inline de la toma con las reglas centralizadas de `work/plates.json`
     que solapan su ventana temporal, evitando duplicados exactos."""
     combinadas = list(toma.tapar)
     if not placas_proyecto:
@@ -462,21 +462,22 @@ def preparar_render(
     base_canonica = f"{clave_rel}|{st.st_mtime}|{cuadros}|{toma.desde}|{vf}"
     if usar_nvenc:
         clave = hashlib.sha1(f"{base_canonica}|nvenc:{NVENC_PRESET}:{NVENC_CQ}".encode()).hexdigest()[:12]
-        destino = carpeta / f"toma_nvenc_{clave}.mp4"
+        destino = carpeta / f"clip_nvenc_{clave}.mp4"
     else:
         clave = hashlib.sha1(base_canonica.encode()).hexdigest()[:12]
-        destino = carpeta / f"toma_{clave}.mp4"
+        destino = carpeta / f"clip_{clave}.mp4"
         if migrar_legado and not destino.exists():
-            # Compatibilidad transparente: si existe una toma con el hash anterior (ruta no normalizada),
+            # Compatibilidad transparente: si existe una toma con el hash anterior (ruta no normalizada o prefijo legado),
             # la promovemos al nombre canónico para no recodificar clips ya cacheados.
             base_legada = f"{origen}|{st.st_mtime}|{cuadros}|{toma.desde}|{vf}"
             clave_legada = hashlib.sha1(base_legada.encode()).hexdigest()[:12]
-            legado = carpeta / f"toma_{clave_legada}.mp4"
-            if legado.exists() and legado != destino:
-                try:
-                    os.replace(legado, destino)
-                except OSError:
-                    pass
+            for legado in (carpeta / f"toma_{clave}.mp4", carpeta / f"toma_{clave_legada}.mp4"):
+                if legado.exists() and legado != destino:
+                    try:
+                        os.replace(legado, destino)
+                        break
+                    except OSError:
+                        pass
     return TrabajoRender(destino, origen, es_foto, toma.desde, cuadros, vf, usar_nvenc), avisos
 
 
@@ -529,8 +530,8 @@ def renderizar(
 
 def _ruta_registro_versiones(exportados: Path) -> Path | None:
     proyecto = exportados.parent
-    if exportados.name == "exportados" or (proyecto / "trabajo").exists():
-        return proyecto / "trabajo" / "versiones.json"
+    if exportados.name == "exports" or (proyecto / "work").exists():
+        return proyecto / "work" / "versions.json"
     return None
 
 
@@ -547,7 +548,7 @@ def _leer_registro_versiones(ruta: Path) -> dict[str, int]:
 
 
 def registrar_version(salida: Path) -> None:
-    """Persiste en `trabajo/versiones.json` el mayor vNN exportado para evitar reutilizarlo tras renombrar."""
+    """Persiste en `work/versions.json` el mayor vNN exportado para evitar reutilizarlo tras renombrar."""
     coincidencia = re.fullmatch(r"(.+)_v(\d+)\.mp4", salida.name)
     if not coincidencia:
         return
@@ -582,8 +583,8 @@ def siguiente_version(exportados: Path, nombre: str) -> Path:
     if registro is not None:
         mayor = max(mayor, _leer_registro_versiones(registro).get(nombre, 0))
 
-    notas = exportados.parent / "notas.md"
-    if exportados.name == "exportados" and notas.exists():
+    notas = exportados.parent / "notes.md"
+    if exportados.name == "exports" and notas.exists():
         try:
             texto = notas.read_text(encoding="utf-8")
             for m in re.findall(rf"\b{re.escape(nombre)}_v(\d+)\.mp4\b", texto):
@@ -595,23 +596,23 @@ def siguiente_version(exportados: Path, nombre: str) -> Path:
 
 
 def podar_tomas(proyecto: Path, aplicar: bool = False) -> tuple[list[Path], list[Path], list[Path]]:
-    """Identifica (y borra solo si `aplicar=True`) tomas huérfanas, `toma_nvenc_*` y `.tmp.mp4`
-    en `trabajo/tomas/`, protegiendo las tomas activas de todos los `montaje*.txt` del proyecto."""
-    carpeta = proyecto / "trabajo" / "tomas"
+    """Identifica (y borra solo si `aplicar=True`) tomas huérfanas, `clip_nvenc_*` y `.tmp.mp4`
+    en `work/clips/`, protegiendo las tomas activas de todos los `cutlist*.txt` del proyecto."""
+    carpeta = proyecto / "work" / "clips"
     if not carpeta.exists():
         print(f"No existe {carpeta}: nada que podar.")
         return [], [], []
 
-    montajes = sorted(p for p in proyecto.glob("montaje*.txt") if p.is_file())
+    montajes = sorted(p for p in proyecto.glob("cutlist*.txt") if p.is_file())
     if not montajes:
-        sys.exit(f"No se encontró ningún montaje*.txt en {proyecto}; se cancela --podar por seguridad.")
+        sys.exit(f"No se encontró ningún cutlist*.txt en {proyecto}; se cancela --podar por seguridad.")
 
     activas: set[Path] = set()
-    originales = proyecto / "originales"
+    originales = proyecto / "originals"
     with CacheProbe(proyecto) as cache:
         for ruta_montaje in montajes:
             tomas, ajustes = leer_montaje(ruta_montaje)
-            ruta_cancion = proyecto / ajustes["cancion"] if "cancion" in ajustes else proyecto / "trabajo" / "cancion.json"
+            ruta_cancion = proyecto / ajustes["cancion"] if "cancion" in ajustes else proyecto / "work" / "song.json"
             if not ruta_cancion.exists():
                 sys.exit(f"Falta {ruta_cancion} referido por {ruta_montaje.name}; se cancela --podar por seguridad.")
             cancion = json.loads(ruta_cancion.read_text(encoding="utf-8"))
@@ -627,7 +628,7 @@ def podar_tomas(proyecto: Path, aplicar: bool = False) -> tuple[list[Path], list
                     proyecto=proyecto, placas_proyecto=placas_proyecto, migrar_legado=False,
                 )
                 activas.add(tr.destino.resolve())
-                # Proteger también la variante legada (ruta relativa sin normalizar) si aún no se migró.
+                # Proteger también la variante legada (ruta relativa sin normalizar o prefijo toma_) si aún no se migró.
                 base_legada = f"{origen}|{origen.stat().st_mtime}|{tp.cuadros}|{tp.toma.desde}|{tr.vf}"
                 legado = carpeta / f"toma_{hashlib.sha1(base_legada.encode()).hexdigest()[:12]}.mp4"
                 activas.add(legado.resolve())
@@ -639,9 +640,9 @@ def podar_tomas(proyecto: Path, aplicar: bool = False) -> tuple[list[Path], list
         nombre = archivo.name
         if nombre.endswith(".tmp.mp4"):
             temporales.append(archivo)
-        elif nombre.startswith("toma_nvenc_") and nombre.endswith(".mp4"):
+        elif nombre.startswith(("clip_nvenc_", "toma_nvenc_")) and nombre.endswith(".mp4"):
             nvenc.append(archivo)
-        elif nombre.startswith("toma_") and nombre.endswith(".mp4"):
+        elif nombre.startswith(("clip_", "toma_")) and nombre.endswith(".mp4"):
             if archivo.resolve() not in activas:
                 huerfanas.append(archivo)
 
@@ -672,18 +673,18 @@ def m_ss(segundos: float) -> str:
 def main() -> None:
     parser = argparse.ArgumentParser(description="Arma el reel al ritmo de la canción.")
     parser.add_argument("proyecto", type=Path)
-    parser.add_argument("--prueba", action="store_true", help="guardar en trabajo/prueba.mp4")
+    parser.add_argument("--prueba", action="store_true", help="guardar en work/preview.mp4")
     parser.add_argument("--hasta", type=float, help="cortar el video en este segundo")
-    parser.add_argument("--cancion", type=Path, help="análisis de la canción (por defecto trabajo/cancion.json)")
-    parser.add_argument("--montaje", type=Path, help="lista de tomas (por defecto montaje.txt del proyecto)")
+    parser.add_argument("--cancion", type=Path, help="análisis de la canción (por defecto work/song.json)")
+    parser.add_argument("--montaje", type=Path, help="lista de tomas (por defecto cutlist.txt del proyecto)")
     parser.add_argument("--salida", type=Path, help="archivo de video resultante")
     parser.add_argument("--workers", type=int, help="hilos en paralelo para renderizar tomas")
     parser.add_argument("--nvenc", action="store_true",
                         help="usar h264_nvenc en borradores (ignorado en exportados finales; cae a CPU si no hay NVENC)")
     parser.add_argument("--podar", action="store_true",
-                        help="listar tomas huérfanas y toma_nvenc_* en trabajo/tomas/ (dry-run por defecto)")
+                        help="listar tomas huérfanas y clip_nvenc_* en work/clips/ (dry-run por defecto)")
     parser.add_argument("--aplicar", action="store_true",
-                        help="junto con --podar, elimina los archivos listados en trabajo/tomas/")
+                        help="junto con --podar, elimina los archivos listados en work/clips/")
     args = parser.parse_args()
     proyecto, prueba, hasta = args.proyecto, args.prueba, args.hasta
     if args.podar:
@@ -691,24 +692,24 @@ def main() -> None:
         return
     if args.aplicar:
         sys.exit("--aplicar solo se usa junto con --podar.")
-    originales, trabajo = proyecto / "originales", proyecto / "trabajo"
-    montaje = args.montaje or proyecto / "montaje.txt"
+    originales, trabajo = proyecto / "originals", proyecto / "work"
+    montaje = args.montaje or proyecto / "cutlist.txt"
     tomas, ajustes = leer_montaje(montaje)
     placas_proyecto = cargar_placas(proyecto, ajustes.get("placas"))
-    ruta_cancion = args.cancion or (proyecto / ajustes["cancion"] if "cancion" in ajustes else trabajo / "cancion.json")
+    ruta_cancion = args.cancion or (proyecto / ajustes["cancion"] if "cancion" in ajustes else trabajo / "song.json")
     cancion = json.loads(ruta_cancion.read_text(encoding="utf-8"))
     for toma in tomas:
         if not (originales / toma.archivo).exists():
-            sys.exit(f"{montaje.name}, línea {toma.linea}: no existe originales/{toma.archivo}")
+            sys.exit(f"{montaje.name}, línea {toma.linea}: no existe originals/{toma.archivo}")
 
     if args.salida:
         salida = args.salida
     elif prueba:
-        salida = trabajo / "prueba.mp4"
+        salida = trabajo / "preview.mp4"
     else:
-        salida = siguiente_version(proyecto / "exportados", proyecto.name)
+        salida = siguiente_version(proyecto / "exports", proyecto.name)
 
-    exportados_dir = (proyecto / "exportados").resolve()
+    exportados_dir = (proyecto / "exports").resolve()
     es_exportado_final = not prueba and (
         args.salida is None or exportados_dir in salida.resolve().parents
     )
@@ -730,7 +731,7 @@ def main() -> None:
     for aviso in plan.avisos:
         print(aviso)
 
-    carpeta = trabajo / "tomas"
+    carpeta = trabajo / "clips"
     carpeta.mkdir(parents=True, exist_ok=True)
     lista, sonidos, pendientes = [], [], {}
 
@@ -799,7 +800,7 @@ def main() -> None:
                 list(pool.map(_render, trabajos))
         print()
 
-    lista_txt = carpeta / "lista.txt"
+    lista_txt = carpeta / "list.txt"
     lista_txt.write_text("".join(f"file '{p.resolve().as_posix()}'\n" for p in lista), encoding="utf-8")
     salida.parent.mkdir(parents=True, exist_ok=True)
     duracion = plan.duracion

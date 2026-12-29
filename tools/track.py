@@ -2,16 +2,16 @@
 # requires-python = ">=3.12"
 # dependencies = ["opencv-contrib-python-headless"]
 # ///
-"""Sigue algo que se mueve en un clip (una placa, una cara), guarda las zonas en `trabajo/placas.json`
-y propone la opción `tapar=` de montar.py.
+"""Sigue algo que se mueve en un clip (una placa, una cara), guarda las zonas en `work/plates.json`
+y propone la opción `tapar=` de assemble.py.
 
 Uso:
-  uv run herramientas/seguir.py proyectos/<proyecto> CLIP --desde SEG --hasta SEG --placa ANCLAS [--placa ...]
-                                [--nota TEXTO] [--reemplazar] [--no-guardar] [--archivo trabajo/placas.json]
-  uv run herramientas/seguir.py proyectos/<proyecto> CLIP --fija "X,Y,ANCHO,ALTO" [--fija ...]
-                                [--nota TEXTO] [--reemplazar] [--no-guardar]
+  uv run tools/track.py projects/<proyecto> CLIP --desde SEG --hasta SEG --placa ANCLAS [--placa ...]
+                        [--nota TEXTO] [--reemplazar] [--no-guardar] [--archivo work/plates.json]
+  uv run tools/track.py projects/<proyecto> CLIP --fija "X,Y,ANCHO,ALTO" [--fija ...]
+                        [--nota TEXTO] [--reemplazar] [--no-guardar]
 
-  - CLIP: ruta relativa a `originales/`.
+  - CLIP: ruta relativa a `originals/`.
   - --desde / --hasta: el tramo del clip que sale en el video (la toma).
   - --placa: dónde está la cosa en uno o más segundos del clip: `SEG,X,Y,ANCHO,ALTO` (esquina superior
     izquierda y tamaño, en píxeles del original), varias separadas por `;`. Cada una es un ancla: el
@@ -21,8 +21,8 @@ Uso:
 
 Desde cada ancla, el seguidor (CSRT de OpenCV) avanza cuadro a cuadro hasta la siguiente ancla o el final
 del tramo; desde la primera, también retrocede hasta el inicio. Se detiene si la pierde o si sale del
-cuadro. Guarda/actualiza `trabajo/placas.json` (salvo `--no-guardar`), imprime `tapar=` por placa y
-guarda `trabajo/seguir_<clip>.jpg` para revisar a ojo.
+cuadro. Guarda/actualiza `work/plates.json` (salvo `--no-guardar`), imprime `tapar=` por placa y
+guarda `work/track_<clip>.jpg` para revisar a ojo.
 """
 
 import argparse
@@ -31,7 +31,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
-from placas import actualizar_clip, formatear_opcion_tapar
+from plates import actualizar_clip, formatear_opcion_tapar
 
 MARGEN = 1.5  # el recuadro que tapa es esta vez más grande que la placa
 CADA = 0.1  # segundos entre puntos de la opción tapar
@@ -132,7 +132,7 @@ def hoja(cuadros: list, recuadros: list[tuple[dict, int, int]], destino: Path) -
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser(description="Sigue placas en un clip, actualiza trabajo/placas.json e imprime tapar=.")
+    parser = argparse.ArgumentParser(description="Sigue placas en un clip, actualiza work/plates.json e imprime tapar=.")
     parser.add_argument("proyecto", type=Path)
     parser.add_argument("clip")
     parser.add_argument("--desde", type=float)
@@ -140,12 +140,12 @@ def main() -> None:
     parser.add_argument("--placa", action="append", default=[])
     parser.add_argument("--fija", action="append", default=[],
                         help="zona fija X,Y,ANCHO,ALTO (esquina superior izquierda y tamaño)")
-    parser.add_argument("--nota", default="", help="nota descriptiva para guardar en trabajo/placas.json")
+    parser.add_argument("--nota", default="", help="nota descriptiva para guardar en work/plates.json")
     parser.add_argument("--reemplazar", action="store_true",
-                        help="reemplazar todas las reglas previas de este clip en trabajo/placas.json")
+                        help="reemplazar todas las reglas previas de este clip en work/plates.json")
     parser.add_argument("--no-guardar", action="store_true",
-                        help="solo imprimir tapar= y hoja de revisión, sin modificar trabajo/placas.json")
-    parser.add_argument("--archivo", type=Path, help="ruta alternativa a trabajo/placas.json")
+                        help="solo imprimir tapar= y hoja de revisión, sin modificar work/plates.json")
+    parser.add_argument("--archivo", type=Path, help="ruta alternativa a work/plates.json")
     args = parser.parse_args()
 
     if not args.placa and not args.fija:
@@ -155,7 +155,7 @@ def main() -> None:
     if args.placa:
         if args.desde is None or args.hasta is None:
             parser.error("--placa requiere --desde y --hasta")
-        cuadros = leer_cuadros(args.proyecto / "originales" / args.clip, args.desde, args.hasta)
+        cuadros = leer_cuadros(args.proyecto / "originals" / args.clip, args.desde, args.hasta)
         recuadros = []
         for placa in args.placa:
             anclas = sorted(tuple(float(n) for n in a.split(",")) for a in placa.split(";"))
@@ -175,7 +175,7 @@ def main() -> None:
             if args.nota:
                 regla["nota"] = args.nota
             reglas_nuevas.append(regla)
-        destino = args.proyecto / "trabajo" / f"seguir_{Path(args.clip).stem}.jpg"
+        destino = args.proyecto / "work" / f"track_{Path(args.clip).stem}.jpg"
         destino.parent.mkdir(parents=True, exist_ok=True)
         hoja(cuadros, recuadros, destino)
         print(f"Revisar: {destino}")
