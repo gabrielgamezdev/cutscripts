@@ -1,0 +1,3 @@
+# Smart App Control de Windows bloquea los Python que descarga uv (no están firmados):
+# usar solo el Python oficial de python.org instalado en el equipo.
+python-preference = "only-system"

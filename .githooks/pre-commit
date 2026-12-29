@@ -1,0 +1,5 @@
+#!/usr/bin/env bash
+# Barrido de privacidad sobre lo que va a entrar en el commit.
+# Activar con: git config core.hookspath .githooks
+set -euo pipefail
+exec uv run herramientas/barrido_privacidad.py

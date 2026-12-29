@@ -1,0 +1,57 @@
+# ==========================================================================
+# cutscripts — qué NUNCA entra en git
+# ==========================================================================
+# El repositorio es público. Todo proyecto real y cualquier dato personal
+# vive solo en disco local; un dato en un commit sobrevive al borrado.
+
+# --- DATOS PERSONALES Y PROYECTOS REALES ----------------------------------
+privado/
+proyectos/*
+!proyectos/_plantilla/
+!proyectos/_plantilla/**
+grabar-juegos.md
+
+# --- SECRETOS -------------------------------------------------------------
+.env
+.env.*
+!.env.example
+
+# --- MEDIOS PESADOS Y RECURSOS LOCALES ------------------------------------
+recursos/musica/*
+recursos/referencias/*
+recursos/fuentes/*
+recursos/logos/*
+!**/.gitkeep
+
+*.mp4
+*.mov
+*.mkv
+*.avi
+*.m4v
+*.mts
+*.insv
+*.lrv
+*.thm
+*.360
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+*.dng
+*.mp3
+*.wav
+*.m4a
+*.aac
+*.flac
+
+# --- ENTORNOS, CACHÉ Y SISTEMA --------------------------------------------
+node_modules/
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+Thumbs.db
+desktop.ini
+*.log
+.cache/

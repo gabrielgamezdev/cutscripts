@@ -1,0 +1,27 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Sintaxis Python y barrido de privacidad
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Verificar sintaxis de herramientas
+        run: python -m compileall -q herramientas
+      - name: Barrido de privacidad (solo patrones)
+        run: python herramientas/barrido_privacidad.py --todo
